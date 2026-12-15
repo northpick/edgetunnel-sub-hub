@@ -101,11 +101,11 @@ flowchart LR
 | :--- | :--- | :--- |
 | `/` | 在线 BPB JSON 节点转换器首页 | `https://你的域名/` |
 | `/manager` | 集中管理子网页（密码登录，管理全部 KV 订阅与国家配置） | `https://你的域名/manager` |
-| `/sub/<标识>` | 聚合订阅入口（填入 v2rayN / v2rayNG） | `https://你的域名/sub/catandfish` |
-| `/sub/<标识>?cc=US,JP` | 不改后台配置，临时按指定多国拉取一次 | `https://你的域名/sub/catandfish?cc=US,JP` |
-| `/sub/<标识>?pass=1` | 临时跳过重写与转换，原样透传上游订阅 | `https://你的域名/sub/catandfish?pass=1` |
-| `/sub/<标识>?b64=1` / `0` | 强制输出 Base64 (`1`) 或明文 (`0`) | `https://你的域名/sub/catandfish?b64=1` |
-| `/ips/<标识>` | 输出纯文本 `IP:端口#标签` 列表（可供优选 API 用） | `https://你的域名/ips/catandfish` |
+| `/sub/<标识>` | 聚合订阅入口（填入 v2rayN / v2rayNG） | `https://你的域名/sub/ABC` |
+| `/sub/<标识>?cc=US,JP` | 不改后台配置，临时按指定多国拉取一次 | `https://你的域名/sub/ABC?cc=US,JP` |
+| `/sub/<标识>?pass=1` | 临时跳过重写与转换，原样透传上游订阅 | `https://你的域名/sub/ABC?pass=1` |
+| `/sub/<标识>?b64=1` / `0` | 强制输出 Base64 (`1`) 或明文 (`0`) | `https://你的域名/sub/ABC?b64=1` |
+| `/ips/<标识>` | 输出纯文本 `IP:端口#标签` 列表（可供优选 API 用） | `https://你的域名/ips/ABC` |
 
 > **KV 保留键说明**：所有双下划线 `__` 开头的键为系统内部键（`__ADMIN_PASS__` 存密码，`__cfg__:<标识>` 存对应链接的国家配置），管理面板会自动隐藏，不会干扰你的订阅列表。
 
