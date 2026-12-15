@@ -2,11 +2,12 @@
 
 # 🌍 EdgeSub-Hub
 
-**基于 Cloudflare Workers + KV 的 EdgeTunnel 多国优选 IP 动态切换与订阅聚合面板**
+**一个自定义域名聚合全部订阅 · `/manager` 子页面集中管理并一键切换 EdgeTunnel 多国优选 IP**
 
-**All-in-One EdgeTunnel Multi-Country ProxyIP Switcher & Subscription Aggregator on Cloudflare Workers**
+**One Custom Domain for All Subscriptions · Centralized `/manager` Panel for EdgeTunnel Multi-Country ProxyIP Switching**
 
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%2F%20Pages-F38020?style=flat-square&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
+[![Clients: v2rayN & v2rayNG](https://img.shields.io/badge/Clients-v2rayN%20%7C%20v2rayNG-0EA5E9?style=flat-square)](https://github.com/2dust/v2rayN)
 [![Zero Cost](https://img.shields.io/badge/Cost-Free%20Tier-10B981?style=flat-square)](https://developers.cloudflare.com/workers/platform/pricing/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6366F1?style=flat-square)](./LICENSE)
 
@@ -20,22 +21,25 @@
 
 ### 💡 为什么需要 EdgeSub-Hub？（核心解决 4 大痛点）
 
-如果你在用 **EdgeTunnel**（或同时维护多条 EdgeTunnel / BPB 订阅），大概率被这些问题折磨过：
+如果你手里有一堆 **EdgeTunnel**（或混合了 BPB）订阅，大概率被这些问题折磨过：
 
-1. **想切日本 / 美国 / 新加坡，却要反复改 EdgeTunnel 后台甚至重新部署？**
-   👉 **零改动原项目**：把订阅托管到 EdgeSub-Hub 后，打开 `/manager` 点一下目标国家（**支持单订阅自由多选**，如同时勾选 `JP + US + SG`），客户端点一下「更新订阅」，拉下来的节点瞬间全换成目标国家。
+1. **订阅链接散落各处，每次切国家都要逐个登后台甚至重新部署？**
+   👉 **一个自定义域名 + `/manager` 子网页集中掌控全局**：把所有原始订阅收口到**同一个自定义域名**下（`/sub/<你的标识>`），不用再记一堆零散的 `workers.dev` / `pages.dev` 链接，也无需给每个项目单独绑域名。打开 `https://你的域名/manager` 子页面，一个界面就能集中查看、增删并连续更新全部链接的国家配置，**零改动原 EdgeTunnel 后台**，客户端刷新订阅立刻生效。
 2. **公共反代域名只生成 1 条节点，刚好抽到失效 IP（测速 `-1`）只能干等？**
-   👉 **Cloudflare DoH 实时解包全量 IP**：Worker 在拉取订阅时自动解析 `ProxyIP.<国家>.CMLiussss.net`、`proxyip.<国家>.fxxk.dedyn.io`（支持**双源合并去重**）背后的全部 A 记录，一次性把所有候选 IP 生成独立节点（自动写入路径 `proxyip` 并修复冒号双重编码 `%253A` 坑），你只需在本地全选测真连接，挑延迟最低的用。
-3. **手里有好几条订阅（自己用 / 家人用 / 分设备用），地区需求各不相同？**
-   👉 **按链接完全独立管理**：每条存放在 KV 中的订阅都有独立卡片，各自设置国家组合、反代池来源、端口或自定义 IP 列表，互不干扰。BPB 的 Xray JSON 订阅会自动识别转换并跳过国家重写。
-4. **不知道每条旧订阅现在到底配的是哪个国家？**
-   👉 **上游国家自动识别**：打开 `/manager` 自动并发抓取上游订阅，从 `proxyip` 路径、主机名、国旗 Emoji、中文地名及 Cloudflare 三字机场代码（`NRT`/`LAX`/`SIN` 等）中反推当前国家，识别不到则明确标为 `UNKNOWN`，告别盲猜。
+   👉 **Cloudflare DoH 实时解包全量 IP**：Worker 在拉取订阅时自动解析 `ProxyIP.<国家>.CMLiussss.net`、`proxyip.<国家>.fxxk.dedyn.io`（支持**双源合并去重**）背后的全部 A 记录，一次性把所有候选 IP 生成独立节点（自动写入路径 `proxyip` 并修复冒号双重编码 `%253A` 问题）。你只需在 **v2rayN / v2rayNG** 中一键更新订阅、全选测真连接，挑延迟最低的节点即可。
+3. **多条订阅（自己用 / 家人用 / 分设备用）地区需求不同，改一处全受影响？**
+   👉 **按链接独立分国 + 单订阅自由多选**：每条存在 KV 中的订阅都有独立卡片，可以各自勾选任意多个国家（如同时拉 `JP + US + SG`）、切换反代源、改端口或填自定义 IP，彼此完全独立。BPB 的 Xray JSON 订阅会自动识别转换为通用节点并跳过国家重写。
+4. **旧订阅太多，根本记不清每条现在到底配的是哪个国家？**
+   👉 **上游国家自动识别**：打开 `/manager` 自动并发拉取所有上游订阅，从 `proxyip` 路径、主机名、国旗 Emoji、中文地名及 Cloudflare 三字机场代码（`NRT`/`LAX`/`SIN` 等）中反推当前国家，识别不到则明确标为 `UNKNOWN`，告别盲猜。
+
+> **📱 客户端适配说明**：本项目 `/sub/<标识>` 接口输出标准 **VLESS / Trojan 节点列表（Base64 / 明文）**，目前主要适配并验证于 **v2rayN（Windows / 桌面端）** 与 **v2rayNG（Android）**。暂不直接生成 Clash YAML 或 Sing-box JSON 规则配置（开启 `?pass=1` 时可原样透传上游订阅）。
 
 ### ✨ 核心功能一览
 
-- **多国一键切换与多选合并**：内置 11 个常用地区预设 + 支持任意两位 ISO 国家代码（如 `CA,FR,TR`），点击后 350ms 防抖自动写入 KV。
+- **单域名多订阅聚合**：只需绑定 1 个自定义域名，通过 `/sub/<自定义标识>` 统一分发 KV 中托管的全部订阅，告别直连 `workers.dev` 被阻断的烦恼。
+- **`/manager` 集中管理子页面**：密码鉴权登录后，同屏管理所有订阅的增删改查、国家多选（11 个常用预设 + 任意两位 ISO 国家代码如 `CA,FR,TR`）与实时 IP 预览，点选后 350ms 自动写入 KV。
 - **多反代源 & 自定义模式**：支持 `CMLiussss`、`fxxk.dedyn.io`、`双源合并` 以及 `自定义域名/IP`（支持 `域名`、`IP:端口#备注` 混填）。
-- **节点参数智能补齐**：从上游提取你的 VLESS / Trojan 模板（完整保留 UUID、SNI、Host、WS Path），自动补全 `host` / `sni` / `tls` 并按原格式（Base64 或明文）返回。
+- **节点参数智能补齐**：从上游提取 VLESS / Trojan 模板（完整保留 UUID、SNI、Host、WS Path），自动补全 `host` / `sni` / `tls` 并按原格式返回。
 - **附赠纯文本优选 API**：提供 `/ips/<标识>` 接口，可直接给 EdgeTunnel 2.0 的「优选 API」功能使用。
 - **内置 JSON 转换器与防跨域代理**：首页 `/` 保留完整的 BPB JSON → 通用节点在线转换工具，支持 `/proxy` 解决前端 CORS 限制。
 - **零服务器成本**：单文件 `_worker.js`，完全运行在 Cloudflare 免费套餐内（Workers / Pages 均兼容）。
@@ -44,12 +48,12 @@
 
 ```mermaid
 flowchart LR
-    A["代理客户端 (v2rayN / Clash / Shadowrocket)"] -->|"GET /sub/你的标识"| B["EdgeSub-Hub Worker"]
+    A["代理客户端 (v2rayN / v2rayNG)"] -->|"GET /sub/你的标识"| B["EdgeSub-Hub Worker (单自定义域名)"]
     B -->|"1. 读取订阅链接与国家配置"| C[("Cloudflare KV (SUB_KV)")]
     B -->|"2. 拉取上游节点模板"| D["上游 EdgeTunnel / BPB 订阅"]
     B -->|"3. DoH 实时解包全量反代 IP"| E["Cloudflare DoH (1.1.1.1)"]
     B -->|"4. 克隆节点并注入 proxyip 返回"| A
-    F["Web 管理面板 (/manager)"] -->|"密码鉴权读写配置"| B
+    F["集中管理子网页 (/manager)"] -->|"一站式批量管理全部订阅配置"| B
 ```
 
 ### 🚀 3 分钟快速部署
@@ -71,12 +75,12 @@ flowchart LR
    - 进入 Worker 的 **设置 (Settings)** → **绑定 (Bindings)** → 添加 **KV 命名空间**：
      - **变量名称**：必须填 `SUB_KV`
      - **KV 命名空间**：选择第 1 步创建的命名空间
-   - 在 **域和路由 (Domains & Routes)** 中绑定你自己的自定义域名（国内直连建议绑定自定义域，避免 `workers.dev` 被阻断）。
+   - 在 **域和路由 (Domains & Routes)** 中绑定你自己的 1 个自定义域名（国内直连强烈建议绑定自定义域，避免 `workers.dev` 被阻断）。
 
 4. **开始使用**
    - 访问 `https://你的域名/manager`，输入密码登录。
-   - 点击右上角 **「+ 新增/修改订阅」**，填入自定义标识（如 `my_et`）和原始 EdgeTunnel 订阅链接。
-   - 点选想拉取的国家（可多选），点击 **「复制聚合订阅」** 粘贴到 v2rayN / Shadowrocket 等客户端，点击更新订阅即可！
+   - 点击右上角 **「+ 新增/修改订阅」**，依次添加你的各条原始 EdgeTunnel 订阅链接并设定自定义标识（如 `my_et`）。
+   - 在每张卡片上独立点选目标国家（可多选），点击 **「复制聚合订阅」** 粘贴到 **v2rayN** 或 **v2rayNG**，点击更新订阅即可拉取全量节点并测真连接。
 
 #### 方式二：GitHub 关联部署 / Wrangler CLI
 
@@ -96,8 +100,8 @@ flowchart LR
 | 路径 / 参数 | 说明 | 示例 |
 | :--- | :--- | :--- |
 | `/` | 在线 BPB JSON 节点转换器首页 | `https://你的域名/` |
-| `/manager` | 独立多国管理面板（需密码登录） | `https://你的域名/manager` |
-| `/sub/<标识>` | 聚合订阅入口（客户端填入此地址） | `https://你的域名/sub/catandfish` |
+| `/manager` | 集中管理子网页（密码登录，管理全部 KV 订阅与国家配置） | `https://你的域名/manager` |
+| `/sub/<标识>` | 聚合订阅入口（填入 v2rayN / v2rayNG） | `https://你的域名/sub/catandfish` |
 | `/sub/<标识>?cc=US,JP` | 不改后台配置，临时按指定多国拉取一次 | `https://你的域名/sub/catandfish?cc=US,JP` |
 | `/sub/<标识>?pass=1` | 临时跳过重写与转换，原样透传上游订阅 | `https://你的域名/sub/catandfish?pass=1` |
 | `/sub/<标识>?b64=1` / `0` | 强制输出 Base64 (`1`) 或明文 (`0`) | `https://你的域名/sub/catandfish?b64=1` |
@@ -112,7 +116,7 @@ flowchart LR
 
 - **机制原因**：Claude 套了 Cloudflare CDN，会走你配置的美国 ProxyIP；但 Google/Gemini 不走 ProxyIP，而是由当前节点连上的 Cloudflare 边缘机房直接出站。部分 Cloudflare 共享出口 IP 段会被 Google 误判为不支持地区。
 - **UDP / QUIC 泄露**：如果客户端只开了系统代理而没开 TUN，Chrome/Edge 访问 Google 会优先走 UDP QUIC，导致直连暴露本地 IP。
-- **解决办法**：① 在多选生成的节点中换一条真连接可用的节点，并用无痕窗口访问 `google.com/ncr` 确认页脚地区；② 在客户端开启 **TUN 模式**，或在浏览器 `chrome://flags/#enable-quic` 关闭 QUIC。
+- **解决办法**：① 在多选生成的节点中换一条真连接可用的节点，并用无痕窗口访问 `google.com/ncr` 确认页脚地区；② 在 v2rayN / v2rayNG 开启 **TUN 模式**，或在浏览器 `chrome://flags/#enable-quic` 关闭 QUIC。
 
 </details>
 
@@ -136,20 +140,23 @@ Worker 会自动为解析不出 A 记录的国家生成 `回退` 节点（使用
 
 ### 💡 Why EdgeSub-Hub? (4 Real Pain Points Solved)
 
-Managing **EdgeTunnel** (and mixed EdgeTunnel / BPB) subscriptions usually means fighting dead public ProxyIPs, editing Cloudflare environment variables over and over, and redeploying workers just to switch countries. **EdgeSub-Hub** fixes all of that in a single free-tier Cloudflare Worker:
+Managing multiple **EdgeTunnel** (and BPB) subscriptions usually means juggling scattered URLs, fighting dead public ProxyIPs, and redeploying workers every time you want to change regions. **EdgeSub-Hub** solves this in a single free-tier Cloudflare Worker:
 
-1. **Zero-Touch Country Switching with Multi-Select**: Never edit or redeploy your upstream EdgeTunnel workers again. Open `/manager`, toggle one or multiple countries per subscription (e.g., `JP + US + SG`), hit *Update Subscription* in your proxy client, and every node switches instantly.
-2. **Real-Time DoH IP Unpacking (No More `-1` Dead Nodes)**: Instead of a single domain entry that might resolve to a dead IP, EdgeSub-Hub queries Cloudflare DoH (`1.1.1.1`) in real time to unpack **all** A records behind community ProxyIP pools (`ProxyIP.<CC>.CMLiussss.net`, `proxyip.<cc>.fxxk.dedyn.io`, or both merged & deduplicated), injects `proxyip` into the WS path (fixing `%253A` double-encoding bugs), and lets you batch-test real latency locally.
-3. **Per-Subscription Isolation**: Host unlimited subscriptions under one custom domain in Cloudflare KV. Each token has its own independent country list, ProxyIP source, port, or custom IP list. BPB Xray JSON arrays are automatically detected, converted, and left untouched by country rewriting.
-4. **Automatic Upstream Country Detection**: Opening `/manager` concurrently inspects your upstream subscriptions (parsing `proxyip` paths, hostnames, flag emojis, city names, and Cloudflare IATA airport codes like `NRT`/`LAX`/`SIN`) and displays detected countries—or `UNKNOWN` when undetectable.
+1. **One Custom Domain + Centralized `/manager` Subpage for All Links**: Consolidate all your EdgeTunnel and BPB subscriptions under **one custom domain** (`/sub/<token>`). Open `https://your-domain/manager` to view, add, edit, and update country settings for every subscription in one place—with **zero changes to your upstream EdgeTunnel backends**.
+2. **Real-Time DoH IP Unpacking (No More `-1` Dead Nodes)**: Instead of a single domain entry that might resolve to a dead IP, EdgeSub-Hub queries Cloudflare DoH (`1.1.1.1`) in real time to unpack **all** A records behind community ProxyIP pools (`ProxyIP.<CC>.CMLiussss.net`, `proxyip.<cc>.fxxk.dedyn.io`, or both merged & deduplicated), injects `proxyip` into the WS path (fixing `%253A` double-encoding bugs), and lets you batch-test real latency locally in **v2rayN / v2rayNG**.
+3. **Per-Subscription Isolation & Multi-Country Selection**: Each KV-stored subscription has its own independent card—pick one or multiple countries per link (e.g., `JP + US + SG`), choose the ProxyIP source, set ports, or enter custom IPs without affecting any other link. BPB Xray JSON arrays are automatically detected, converted, and skipped from country rewriting.
+4. **Automatic Upstream Country Detection**: Opening `/manager` concurrently inspects upstream subscriptions (parsing `proxyip` paths, hostnames, flag emojis, city names, and Cloudflare IATA airport codes like `NRT`/`LAX`/`SIN`) and displays detected countries—or `UNKNOWN` when undetectable.
+
+> **📱 Supported Clients**: The `/sub/<token>` endpoint outputs standard **VLESS / Trojan URI lists (Base64 or plain text)** and is currently adapted and tested for **v2rayN (Desktop)** and **v2rayNG (Android)**. Native Clash YAML / Sing-box JSON profile generation is not included (use `?pass=1` to forward upstream profiles as-is).
 
 ### ✨ Key Features
 
-- **Per-Link Multi-Country Picker**: 11 built-in country presets + arbitrary 2-letter ISO codes (`CA,FR,TR`), with 350ms debounced auto-save to KV.
+- **Single-Domain Subscription Hub**: Bind just 1 custom domain to serve and manage all KV-stored subscriptions via `/sub/<token>`.
+- **Centralized `/manager` Panel**: Password-protected dashboard to add/edit/delete subscriptions, multi-select countries (11 presets + arbitrary 2-letter ISO codes like `CA,FR,TR`), and preview resolved IPs with 350ms debounced auto-save.
 - **Flexible ProxyIP Sources**: Switch between `CMLiussss`, `fxxk.dedyn.io`, `Dual-Source Merge`, or `Custom Domains/IPs` (`domain`, `IP:port#remark`).
-- **Smart Template Cloning**: Extracts your upstream VLESS / Trojan node template (preserving UUID, SNI, Host, TLS, WS Path) and preserves Base64 / plain-text encoding automatically.
+- **Smart Template Cloning**: Extracts your upstream VLESS / Trojan template (preserving UUID, SNI, Host, TLS, WS Path) and preserves Base64 / plain-text encoding automatically.
 - **Bonus Plain-Text IP API (`/ips/<token>`)**: Outputs `IP:port#label` lines ready for EdgeTunnel 2.0's *Preferred IP API*.
-- **Built-in BPB JSON Converter (`/`)**: Keeps a clean web UI for converting BPB Xray JSON subscriptions to standard VLESS/Trojan URIs, backed by a CORS-friendly `/proxy` endpoint.
+- **Built-in BPB JSON Converter (`/`)**: Web UI for converting BPB Xray JSON subscriptions to standard VLESS/Trojan URIs, backed by a CORS-friendly `/proxy` endpoint.
 - **100% Free-Tier Friendly**: Single-file `_worker.js`, compatible with both Cloudflare Workers and Cloudflare Pages.
 
 ### 🚀 Quick Start (3 Minutes)
@@ -158,8 +165,8 @@ Managing **EdgeTunnel** (and mixed EdgeTunnel / BPB) subscriptions usually means
 
 1. **Create a KV Namespace**: Go to **Storage & Databases → KV** and create a namespace (e.g., `SUB_KV`). Add an entry with key `__ADMIN_PASS__` and your desired manager password as the value (or set an encrypted Worker secret named `ADMIN_PASSWORD`, which takes precedence).
 2. **Deploy the Worker**: Create a new Worker from *Hello World*, click **Edit code**, paste the entire contents of [`_worker.js`](./_worker.js), and click **Deploy**.
-3. **Bind KV & Custom Domain**: Under **Settings → Bindings**, bind your KV namespace with the exact variable name `SUB_KV`. Attach a custom domain under **Domains & Routes**.
-4. **Manage Subscriptions**: Visit `https://your-domain.com/manager`, sign in, add your EdgeTunnel subscription links, pick countries, and copy `https://your-domain.com/sub/<token>` into v2rayN, Clash, or Shadowrocket.
+3. **Bind KV & Custom Domain**: Under **Settings → Bindings**, bind your KV namespace with the exact variable name `SUB_KV`. Attach a single custom domain under **Domains & Routes**.
+4. **Manage Subscriptions**: Visit `https://your-domain.com/manager`, sign in, add all your EdgeTunnel subscription links, pick countries per link, and copy `https://your-domain.com/sub/<token>` into **v2rayN** or **v2rayNG**.
 
 #### Option 2: Wrangler CLI / Git Integration
 
@@ -175,8 +182,8 @@ npm run deploy
 | Route / Parameter | Description | Example |
 | :--- | :--- | :--- |
 | `/` | Web-based BPB JSON node converter | `https://your-domain/` |
-| `/manager` | Password-protected multi-country manager UI | `https://your-domain/manager` |
-| `/sub/<token>` | Unified subscription endpoint for proxy clients | `https://your-domain/sub/my_et` |
+| `/manager` | Password-protected centralized manager subpage | `https://your-domain/manager` |
+| `/sub/<token>` | Unified subscription endpoint for v2rayN / v2rayNG | `https://your-domain/sub/my_et` |
 | `/sub/<token>?cc=US,JP` | One-off multi-country override without editing KV | `https://your-domain/sub/my_et?cc=US,JP` |
 | `/sub/<token>?pass=1` | Bypass rewriting/conversion and forward upstream as-is | `https://your-domain/sub/my_et?pass=1` |
 | `/sub/<token>?b64=1` / `0` | Force Base64 (`1`) or plain text (`0`) output | `https://your-domain/sub/my_et?b64=1` |
