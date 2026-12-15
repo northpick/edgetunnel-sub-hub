@@ -1,0 +1,14 @@
+name = "edgetunnel-sub-hub"
+main = "_worker.js"
+compatibility_date = "2025-01-01"
+
+# 取消下方注释并填入你在 Cloudflare 创建的 KV Namespace ID（变量名必须为 SUB_KV）
+# Uncomment below and fill in your Cloudflare KV Namespace ID (binding must be SUB_KV)
+# [[kv_namespaces]]
+# binding = "SUB_KV"
+# id = "YOUR_KV_NAMESPACE_ID"
+
+# 可选：通过 `npx wrangler secret put ADMIN_PASSWORD` 设置管理面板密码
+# Optional: Set manager password via `npx wrangler secret put ADMIN_PASSWORD`
+# 也可直接在 SUB_KV 中新增键 `__ADMIN_PASS__`
+# Or add key `__ADMIN_PASS__` directly inside SUB_KV
