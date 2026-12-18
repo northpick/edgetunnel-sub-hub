@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>EdgeSub-Hub · 节点转换器</title>
+  <link rel="stylesheet" href="/css/converter.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-nav">
+        <a href="/" class="back-link">← 返回主页</a>
+        <a href="/manager/" class="back-link">订阅管理 →</a>
+      </div>
+      <h1>🚀 节点转换器</h1>
+      <p>将 JSON 订阅转换为通用 VLESS / Trojan 格式</p>
+    </div>
+
+    <div class="content">
+      <div class="input-section">
+        <h3>📥 输入订阅链接或 JSON 数据</h3>
+        <div class="input-group">
+          <input type="text" id="subscriptionUrl" placeholder="输入远程订阅链接 (远程拉取需填写代理密码)" class="break-words">
+          <input type="password" id="proxyPass" placeholder="代理密码 (__PROXY_PASS__)" class="pass-input">
+          <button class="btn btn-primary" id="fetchBtn" onclick="fetchSubscription()">
+            <span id="fetchIcon">📡</span>
+            <span id="fetchText">获取订阅</span>
+          </button>
+        </div>
+        <textarea id="jsonInput" placeholder="或者直接粘贴 JSON 数据到这里（本地转换无需密码）..."></textarea>
+        <button class="btn btn-primary" onclick="convertNodes()" style="margin-top: 15px;">🔄 转换节点</button>
+      </div>
+
+      <div class="output-section">
+        <div class="output-header">
+          <h3>📤 转换结果</h3>
+          <div class="header-controls">
+            <span class="node-count" id="nodeCount">等待转换...</span>
+            <button class="btn btn-success" id="copyBtn" onclick="copyResult()">📋 一键复制全部</button>
+          </div>
+        </div>
+        <textarea id="output-content" placeholder="转换后的节点链接将显示在这里..." readonly></textarea>
+      </div>
+      <div id="message"></div>
+    </div>
+  </div>
+
+  <script src="/js/converter.js"></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EdgeSub-Hub</title>
+  <link rel="stylesheet" href="/css/home.css">
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div class="avatar">🌍</div>
+      <h1>EdgeSub-Hub</h1>
+      <p class="bio">基于 Cloudflare Workers + Static Assets 的 EdgeTunnel 订阅聚合、多国优选 IP 动态切换与节点转换工具。</p>
+      <div class="tags">
+        <span>Cloudflare Workers</span>
+        <span>Static Assets</span>
+        <span>EdgeTunnel / BPB</span>
+      </div>
+    </header>
+
+    <section class="section">
+      <h2>功能入口</h2>
+      <div class="grid">
+        <a class="project-card" href="/manager/">
+          <div class="card-top">
+            <span class="icon">🌍</span>
+            <span class="pill">EdgeTunnel</span>
+          </div>
+          <h3>订阅多国管理</h3>
+          <p>按个人 KV 标识独立登录，自由多选国家、配置域名源与每国抓取 IP 数量上限，互不干扰。</p>
+          <span class="enter">进入面板 →</span>
+        </a>
+
+        <a class="project-card" href="/converter/">
+          <div class="card-top">
+            <span class="icon">🔄</span>
+            <span class="pill">工具</span>
+          </div>
+          <h3>节点转换器</h3>
+          <p>支持将 BPB Xray JSON 订阅转换为通用 VLESS / Trojan 节点格式，内置受密码保护的远程拉取接口。</p>
+          <span class="enter">打开工具 →</span>
+        </a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>EdgeSub-Hub · Powered by Cloudflare Workers</span>
+    </footer>
+  </main>
+</body>
+</html>

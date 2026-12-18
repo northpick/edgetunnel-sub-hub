@@ -1,0 +1,15 @@
+{
+  "name": "edgetunnel-sub-hub",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "SUB_KV",
+      "id": "YOUR_SUB_KV_NAMESPACE_ID"
+    }
+  ]
+}

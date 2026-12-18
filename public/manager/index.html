@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EdgeSub-Hub · 独立订阅管理</title>
+  <link rel="stylesheet" href="/css/manager.css">
+</head>
+<body>
+  <div class="wrap">
+    <!-- 按 KV 键名登录 -->
+    <div id="loginView" class="card login-box">
+      <div class="nav-row"><a href="/" class="link-btn">← 返回主页</a></div>
+      <h2>🔐 订阅独立管理</h2>
+      <p>输入你对应的 <code>SUB_KV</code> 键名（例如 <code>aaa</code>），仅能查看和修改该订阅的配置</p>
+      <div class="login-form">
+        <input type="password" id="tokenInput" placeholder="请输入你的订阅标识（KV 键名）" autocomplete="off">
+        <button class="btn btn-primary" onclick="doLogin()">进入该订阅配置</button>
+      </div>
+      <div id="loginErr" class="err-tip"></div>
+    </div>
+
+    <!-- 单订阅隔离管理面板 -->
+    <div id="mainView" style="display:none;">
+      <div class="topbar">
+        <div>
+          <h1>🌍 EdgeTunnel 独立管理 · <span id="currentTokenTitle"></span></h1>
+          <p>当前仅操作该订阅配置，修改后回到客户端点击更新订阅即刻生效</p>
+        </div>
+        <div class="actions">
+          <a href="/" class="btn">返回主页</a>
+          <button class="btn" onclick="loadCurrentSub()">刷新并重检</button>
+          <button class="btn btn-danger" onclick="logout()">切换标识 / 退出</button>
+        </div>
+      </div>
+
+      <div id="subContainer"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/js/manager.js"></script>
+</body>
+</html>
