@@ -5,7 +5,9 @@ import {
   PRESET_COUNTRIES,
   defaultConfig,
   sanitizeConfig,
-  getTokenConfig,
+  parseSubRecord,
+  serializeSubRecord,
+  getSubRecord,
 } from './config.js';
 import { detectUpstreamCountries } from './detect.js';
 import { resolveConfigEntries } from './sub.js';
@@ -22,7 +24,7 @@ async function getAdminPassword(env) {
   return null;
 }
 
-// 校验登录凭证：匹配管理员密码 -> admin（查看管理全部订阅）；匹配普通 KV 键名 -> user（严格单键隔离）
+// 校验登录凭证：匹配管理员密码 -> admin；匹配普通 KV 键名 -> user（严格单键隔离）
 async function verifyAuth(request, env) {
   let rawToken = request.headers.get('X-Sub-Token') || '';
   if (!rawToken) {
@@ -41,71 +43,91 @@ async function verifyAuth(request, env) {
     return { ok: false, status: 401, error: '请输入订阅标识（KV 键名）或管理员密码' };
   }
 
-  // 1. 优先校验管理员密码（环境变量 ADMIN_PASSWORD 或 KV 中的 __ADMIN_PASS__）
   const adminPass = await getAdminPassword(env);
   if (adminPass && token === adminPass) {
     return { ok: true, role: 'admin' };
   }
 
-  // 2. 普通用户按 KV 键名校验（严格单键隔离）
   if (token.startsWith('__') || /[/?#]/.test(token)) {
     return { ok: false, status: 401, error: '请输入有效的订阅标识（KV 键名）或管理员密码' };
   }
 
-  let subUrl = null;
-  let storage = null;
-
-  if (env.SUB_KV) {
-    const kvVal = await env.SUB_KV.get(token);
-    if (kvVal) {
-      subUrl = kvVal;
-      storage = 'kv';
-    }
-  }
-  if (!subUrl && STATIC_USERS[token]) {
-    subUrl = STATIC_USERS[token];
-    storage = 'static';
-  }
-
-  if (!subUrl) {
+  const rec = await getSubRecord(env, token);
+  if (!rec) {
     return { ok: false, status: 401, error: `未找到标识「${token}」对应的订阅，或管理员密码错误` };
   }
 
-  return { ok: true, role: 'user', token, url: subUrl, storage };
+  return { ok: true, role: 'user', record: rec };
 }
 
 async function listAllSubscriptions(env) {
   const map = new Map();
+  let legacyCfgKeys = [];
 
-  // 先加载静态兜底配置
   for (const [k, v] of Object.entries(STATIC_USERS)) {
     if (!k || k.startsWith('__')) continue;
-    map.set(k, { token: k, url: v, storage: 'static' });
+    const rec = parseSubRecord(v);
+    if (rec) {
+      map.set(k, {
+        token: k,
+        url: rec.url,
+        config: rec.config || defaultConfig(),
+        storage: 'static',
+        isLegacy: false,
+      });
+    }
   }
 
-  // 再读取 SUB_KV 中全部非系统键（自动分页）
   if (env.SUB_KV) {
+    const allKeyNames = [];
     let cursor = undefined;
     for (let page = 0; page < 20; page++) {
       const res = await env.SUB_KV.list({ cursor, limit: 1000 });
       const keys = Array.isArray(res.keys) ? res.keys : [];
-      const userKeys = keys.map((k) => k.name).filter((name) => name && !name.startsWith('__'));
-      const values = await Promise.all(userKeys.map((name) => env.SUB_KV.get(name)));
-      userKeys.forEach((name, idx) => {
-        if (values[idx]) {
-          map.set(name, { token: name, url: values[idx], storage: 'kv' });
-        }
-      });
+      for (const k of keys) {
+        if (k && k.name) allKeyNames.push(k.name);
+      }
       if (res.list_complete || !res.cursor) break;
       cursor = res.cursor;
     }
+
+    legacyCfgKeys = allKeyNames.filter((name) => name.startsWith(CFG_PREFIX));
+    const userKeys = allKeyNames.filter((name) => !name.startsWith('__'));
+
+    const legacyCfgMap = new Map();
+    if (legacyCfgKeys.length > 0) {
+      const legacyVals = await Promise.all(legacyCfgKeys.map((name) => env.SUB_KV.get(name)));
+      legacyCfgKeys.forEach((name, idx) => {
+        if (!legacyVals[idx]) return;
+        try {
+          legacyCfgMap.set(name.slice(CFG_PREFIX.length), sanitizeConfig(JSON.parse(legacyVals[idx])));
+        } catch (_) {
+          // 忽略损坏的旧配置
+        }
+      });
+    }
+
+    const values = await Promise.all(userKeys.map((name) => env.SUB_KV.get(name)));
+    userKeys.forEach((name, idx) => {
+      const rec = parseSubRecord(values[idx]);
+      if (!rec) return;
+      const cfg = rec.config || legacyCfgMap.get(name) || defaultConfig();
+      map.set(name, {
+        token: name,
+        url: rec.url,
+        config: cfg,
+        storage: 'kv',
+        isLegacy: rec.isLegacy || legacyCfgMap.has(name),
+      });
+    });
   }
 
-  return Array.from(map.values()).sort((a, b) => a.token.localeCompare(b.token));
+  const entries = Array.from(map.values()).sort((a, b) => a.token.localeCompare(b.token));
+  const legacyCount = entries.filter((e) => e.isLegacy).length + legacyCfgKeys.length;
+  return { entries, legacyCfgKeys, legacyCount };
 }
 
-async function hydrateItem(env, entry, shouldDetect) {
-  const cfg = (await getTokenConfig(env, entry.token)) || defaultConfig();
+async function hydrateItem(entry, shouldDetect) {
   const detected = shouldDetect
     ? await detectUpstreamCountries(entry.url)
     : { countries: [], label: 'UNKNOWN', kind: 'unknown' };
@@ -114,7 +136,8 @@ async function hydrateItem(env, entry, shouldDetect) {
     token: entry.token,
     url: entry.url,
     storage: entry.storage,
-    config: cfg,
+    config: entry.config || defaultConfig(),
+    isLegacy: Boolean(entry.isLegacy),
     detectedCountries: detected.countries,
     detectedLabel: detected.label,
     detectedKind: detected.kind,
@@ -132,52 +155,57 @@ export async function handleManagerApi(request, env, url) {
     const shouldDetect = url.searchParams.get('detect') !== '0';
 
     if (auth.role === 'admin') {
-      const allEntries = await listAllSubscriptions(env);
-      const items = await Promise.all(allEntries.map((e) => hydrateItem(env, e, shouldDetect)));
+      const { entries, legacyCount } = await listAllSubscriptions(env);
+      const items = await Promise.all(entries.map((e) => hydrateItem(e, shouldDetect)));
       return jsonResp({
         ok: true,
         role: 'admin',
         hasKv: Boolean(env.SUB_KV),
+        legacyCount,
         presets: PRESET_COUNTRIES,
         items,
       });
     }
 
-    const single = await hydrateItem(
-      env,
-      { token: auth.token, url: auth.url, storage: auth.storage },
-      shouldDetect
-    );
+    const single = await hydrateItem(auth.record, shouldDetect);
     return jsonResp({
       ok: true,
       role: 'user',
       hasKv: Boolean(env.SUB_KV),
+      legacyCount: 0,
       presets: PRESET_COUNTRIES,
       items: [single],
       item: single,
     });
   }
 
-  // 保存订阅国家/数量配置（user 强制锁定自身 token，admin 可指定任意 token）
+  // 保存订阅国家/数量配置（合并写入单个 KV 键，并自动清理旧 __cfg__: 键）
   if (url.pathname === '/api/config' && request.method === 'POST') {
     if (!env.SUB_KV) {
       return jsonResp({ ok: false, error: '未绑定 SUB_KV，无法保存配置' }, 500);
     }
     const body = await request.json().catch(() => null);
-    let targetToken = auth.role === 'admin'
+    const targetToken = auth.role === 'admin'
       ? String((body && body.token) || '').trim()
-      : auth.token;
+      : auth.record.token;
 
     if (!targetToken || targetToken.startsWith('__') || /[/?#]/.test(targetToken)) {
       return jsonResp({ ok: false, error: '无效的订阅标识' }, 400);
     }
 
+    const existing = await getSubRecord(env, targetToken);
+    if (!existing) {
+      return jsonResp({ ok: false, error: `未找到标识「${targetToken}」对应的订阅` }, 404);
+    }
+
     const sanitized = sanitizeConfig(body && body.config ? body.config : {});
-    await env.SUB_KV.put(CFG_PREFIX + targetToken, JSON.stringify(sanitized));
+    await env.SUB_KV.put(targetToken, serializeSubRecord(existing.url, sanitized));
+    // 自动清理该标识残留的旧 __cfg__: 键
+    await env.SUB_KV.delete(CFG_PREFIX + targetToken);
     return jsonResp({ ok: true, token: targetToken, config: sanitized });
   }
 
-  // 管理员专属：新增或更新订阅链接
+  // 管理员专属：新增或更新订阅链接（保留已有国家配置，统一存为合并 JSON）
   if (url.pathname === '/api/sub' && request.method === 'POST') {
     if (auth.role !== 'admin') {
       return jsonResp({ ok: false, error: '仅管理员可执行此操作' }, 403);
@@ -196,11 +224,14 @@ export async function handleManagerApi(request, env, url) {
       return jsonResp({ ok: false, error: '订阅链接必须以 http:// 或 https:// 开头' }, 400);
     }
 
-    await env.SUB_KV.put(token, subUrl);
-    return jsonResp({ ok: true, token, url: subUrl });
+    const existing = await getSubRecord(env, token);
+    const cfg = existing && existing.config ? existing.config : defaultConfig();
+    await env.SUB_KV.put(token, serializeSubRecord(subUrl, cfg));
+    await env.SUB_KV.delete(CFG_PREFIX + token);
+    return jsonResp({ ok: true, token, url: subUrl, config: cfg });
   }
 
-  // 管理员专属：删除订阅及其独立配置
+  // 管理员专属：删除订阅（同时清理旧 __cfg__: 键）
   if (url.pathname === '/api/sub' && request.method === 'DELETE') {
     if (auth.role !== 'admin') {
       return jsonResp({ ok: false, error: '仅管理员可执行此操作' }, 403);
@@ -220,6 +251,34 @@ export async function handleManagerApi(request, env, url) {
     await env.SUB_KV.delete(token);
     await env.SUB_KV.delete(CFG_PREFIX + token);
     return jsonResp({ ok: true, token });
+  }
+
+  // 管理员专属：一键将所有旧版纯 URL 与 __cfg__: 键合并精简为单键 JSON
+  if (url.pathname === '/api/migrate' && request.method === 'POST') {
+    if (auth.role !== 'admin') {
+      return jsonResp({ ok: false, error: '仅管理员可执行此操作' }, 403);
+    }
+    if (!env.SUB_KV) {
+      return jsonResp({ ok: false, error: '未绑定 SUB_KV' }, 500);
+    }
+
+    const { entries, legacyCfgKeys } = await listAllSubscriptions(env);
+    let mergedCount = 0;
+    for (const e of entries) {
+      if (e.storage === 'kv' && e.isLegacy) {
+        await env.SUB_KV.put(e.token, serializeSubRecord(e.url, e.config));
+        mergedCount++;
+      }
+    }
+    for (const cfgKey of legacyCfgKeys) {
+      await env.SUB_KV.delete(cfgKey);
+    }
+
+    return jsonResp({
+      ok: true,
+      mergedCount,
+      deletedLegacyCfgCount: legacyCfgKeys.length,
+    });
   }
 
   // 预览当前配置解析出的 IP 列表与数量截断结果

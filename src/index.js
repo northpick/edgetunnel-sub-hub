@@ -1,4 +1,4 @@
-import { STATIC_USERS, getTokenConfig } from './config.js';
+import { getSubRecord } from './config.js';
 import { handleManagerApi } from './api.js';
 import {
   resolveConfigEntries,
@@ -40,19 +40,22 @@ export default {
         return new Response('Missing or invalid token', { status: 400 });
       }
 
-      const cfg = await getTokenConfig(
+      const rec = await getSubRecord(
         env,
         token,
         url.searchParams.get('cc'),
         url.searchParams.get('limit')
       );
-      if (!cfg || cfg.mode === 'off') {
+      if (!rec) {
+        return new Response('Subscription not found', { status: 404 });
+      }
+      if (!rec.config || rec.config.mode === 'off') {
         return new Response('# 当前标识未开启国家切换，请在管理面板中设置', {
           headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
         });
       }
 
-      const resolved = await resolveConfigEntries(cfg);
+      const resolved = await resolveConfigEntries(rec.config);
       const lines = resolved.entries.map((e) => `${e.host}:${e.port}#${e.label}`);
       return new Response(lines.join('\n'), {
         headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
@@ -66,19 +69,18 @@ export default {
         return new Response('Missing or invalid subscription token', { status: 400 });
       }
 
-      let targetUrl = null;
-      if (env.SUB_KV) {
-        targetUrl = await env.SUB_KV.get(token);
-      }
-      if (!targetUrl && STATIC_USERS[token]) {
-        targetUrl = STATIC_USERS[token];
-      }
-      if (!targetUrl) {
+      const rec = await getSubRecord(
+        env,
+        token,
+        url.searchParams.get('cc'),
+        url.searchParams.get('limit')
+      );
+      if (!rec) {
         return new Response('Subscription not found', { status: 404 });
       }
 
       try {
-        const upstreamRes = await fetch(targetUrl.trim(), {
+        const upstreamRes = await fetch(rec.url.trim(), {
           redirect: 'follow',
           headers: {
             'User-Agent': request.headers.get('User-Agent') || 'v2rayN/6.0',
@@ -117,23 +119,15 @@ export default {
         }
 
         // 5.2 EdgeTunnel 多国与数量重写
-        if (!forcePass) {
-          const cfg = await getTokenConfig(
-            env,
-            token,
-            url.searchParams.get('cc'),
-            url.searchParams.get('limit')
+        if (!forcePass && rec.config && rec.config.mode && rec.config.mode !== 'off') {
+          const rewritten = await rewriteEdgeTunnelSub(
+            rawText,
+            rec.config,
+            url.searchParams.get('b64')
           );
-          if (cfg && cfg.mode && cfg.mode !== 'off') {
-            const rewritten = await rewriteEdgeTunnelSub(
-              rawText,
-              cfg,
-              url.searchParams.get('b64')
-            );
-            if (rewritten !== null) {
-              respHeaders.set('Content-Type', 'text/plain; charset=utf-8');
-              return new Response(rewritten, { status: 200, headers: respHeaders });
-            }
+          if (rewritten !== null) {
+            respHeaders.set('Content-Type', 'text/plain; charset=utf-8');
+            return new Response(rewritten, { status: 200, headers: respHeaders });
           }
         }
 

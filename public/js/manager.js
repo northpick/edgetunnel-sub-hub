@@ -59,6 +59,7 @@ function logout() {
   document.getElementById('mainView').style.display = 'none';
   document.getElementById('addSubBox').style.display = 'none';
   document.getElementById('addSubToggleBtn').style.display = 'none';
+  document.getElementById('migrateBtn').style.display = 'none';
   document.getElementById('loginView').style.display = 'block';
   document.getElementById('tokenInput').value = '';
   document.getElementById('loginErr').textContent = '';
@@ -92,6 +93,26 @@ async function saveNewSub() {
     loadSubs();
   } else {
     showToast((r.data && r.data.error) || '保存失败', true);
+  }
+}
+
+function editSubUrl(idx) {
+  const item = CURRENT_ITEMS[idx];
+  if (!item) return;
+  document.getElementById('newSubToken').value = item.token;
+  document.getElementById('newSubUrl').value = item.url;
+  toggleAddSubForm(true);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function migrateLegacyKv() {
+  if (!confirm('将所有旧版纯 URL 键与 __cfg__: 配置键合并为单键 JSON，并清理冗余 __cfg__: 键？')) return;
+  const r = await apiFetch('/api/migrate', { method: 'POST' });
+  if (r.data && r.data.ok) {
+    showToast(`合并完成：升级 ${r.data.mergedCount} 条订阅，清理 ${r.data.deletedLegacyCfgCount} 条旧配置键`);
+    loadSubs();
+  } else {
+    showToast((r.data && r.data.error) || '合并失败', true);
   }
 }
 
@@ -136,15 +157,18 @@ async function loadSubs() {
   const descEl = document.getElementById('currentRoleDesc');
   const addBtn = document.getElementById('addSubToggleBtn');
 
+  const migrateBtn = document.getElementById('migrateBtn');
   if (CURRENT_ROLE === 'admin') {
     titleEl.textContent = `管理员模式（共 ${CURRENT_ITEMS.length} 条订阅）`;
     descEl.textContent = '当前可查看、增删并修改全部订阅配置，修改后客户端刷新订阅即刻生效';
     addBtn.style.display = 'inline-flex';
+    migrateBtn.style.display = (r.data.legacyCount && r.data.legacyCount > 0) ? 'inline-flex' : 'none';
   } else {
     const tok = CURRENT_ITEMS[0] ? CURRENT_ITEMS[0].token : '';
     titleEl.textContent = tok;
     descEl.textContent = '当前仅操作该订阅配置，修改后回到客户端点击更新订阅即刻生效';
     addBtn.style.display = 'none';
+    migrateBtn.style.display = 'none';
   }
 
   renderAllCards();
@@ -216,8 +240,8 @@ function buildCardHtml(item, idx) {
     <button class="pill ${cfg.mode === 'custom' ? 'active' : ''}" onclick="switchCustomMode(${idx})">自定义域名/IP</button>
   `;
 
-  const deleteBtnHtml = (CURRENT_ROLE === 'admin' && item.storage === 'kv')
-    ? `<button class="btn btn-sm btn-danger" onclick="deleteSub(${idx})">删除</button>`
+  const adminCardBtns = (CURRENT_ROLE === 'admin' && item.storage === 'kv')
+    ? `<button class="btn btn-sm" onclick="editSubUrl(${idx})">改链接</button><button class="btn btn-sm btn-danger" onclick="deleteSub(${idx})">删除</button>`
     : '';
 
   return `
@@ -232,7 +256,7 @@ function buildCardHtml(item, idx) {
         <div class="actions">
           <button class="btn btn-sm btn-primary" onclick="copySubUrl(${idx})">复制聚合订阅</button>
           <button class="btn btn-sm" onclick="previewIps(${idx})">预览当前 IP</button>
-          ${deleteBtnHtml}
+          ${adminCardBtns}
         </div>
       </div>
 

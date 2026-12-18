@@ -1,9 +1,9 @@
 // 兜底静态配置（KV 中查不到时使用）
 export const STATIC_USERS = {
-  // "catandfish": "https://catandfish.pages.dev/sub?token=你的token",
+  // "demo": "https://example.pages.dev/sub?token=your_token",
 };
 
-// KV 保留键与前缀
+// KV 保留键与旧版配置前缀（用于自动兼容与清理）
 export const CFG_PREFIX = '__cfg__:';
 export const ADMIN_PASS_KEY = '__ADMIN_PASS__';
 
@@ -123,17 +123,46 @@ export function sanitizeConfig(raw) {
   return { mode, countries, source, customText, port, limit, shuffle, setProxyIp };
 }
 
-export async function getTokenConfig(env, token, overrideCc = null, overrideLimit = null) {
-  let cfg = null;
-  if (env.SUB_KV) {
+// 解析单条 KV 值：支持新版合并 JSON { url, config }，并无缝兼容旧版纯 URL 字符串
+export function parseSubRecord(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith('{')) {
     try {
-      const raw = await env.SUB_KV.get(CFG_PREFIX + token);
-      if (raw) cfg = sanitizeConfig(JSON.parse(raw));
+      const obj = JSON.parse(trimmed);
+      if (obj && typeof obj.url === 'string' && obj.url.trim()) {
+        return {
+          url: obj.url.trim(),
+          config: sanitizeConfig(obj.config || {}),
+          isLegacy: false,
+        };
+      }
     } catch (_) {
-      cfg = null;
+      return null;
     }
   }
 
+  if (/^https?:\/\//i.test(trimmed)) {
+    return {
+      url: trimmed,
+      config: null,
+      isLegacy: true,
+    };
+  }
+
+  return null;
+}
+
+export function serializeSubRecord(url, config) {
+  return JSON.stringify({
+    url: String(url || '').trim(),
+    config: sanitizeConfig(config || {}),
+  });
+}
+
+export function applyConfigOverrides(cfg, overrideCc = null, overrideLimit = null) {
   let merged = cfg ? { ...cfg } : null;
 
   if (overrideCc && overrideCc.trim()) {
@@ -155,4 +184,45 @@ export async function getTokenConfig(env, token, overrideCc = null, overrideLimi
   }
 
   return merged ? sanitizeConfig(merged) : null;
+}
+
+// 单次读取订阅链接与配置（新版单键只需 1 次 KV 读取；旧版纯 URL 自动回退读 __cfg__:）
+export async function getSubRecord(env, token, overrideCc = null, overrideLimit = null) {
+  let record = null;
+  let storage = null;
+
+  if (env.SUB_KV) {
+    const raw = await env.SUB_KV.get(token);
+    if (raw) {
+      record = parseSubRecord(raw);
+      if (record) storage = 'kv';
+    }
+  }
+
+  if (!record && STATIC_USERS[token]) {
+    record = parseSubRecord(STATIC_USERS[token]);
+    if (record) storage = 'static';
+  }
+
+  if (!record) return null;
+
+  let baseCfg = record.config;
+  if (!baseCfg && env.SUB_KV) {
+    try {
+      const legacyRaw = await env.SUB_KV.get(CFG_PREFIX + token);
+      if (legacyRaw) baseCfg = sanitizeConfig(JSON.parse(legacyRaw));
+    } catch (_) {
+      baseCfg = null;
+    }
+  }
+
+  const finalCfg = applyConfigOverrides(baseCfg || defaultConfig(), overrideCc, overrideLimit);
+
+  return {
+    token,
+    url: record.url,
+    storage,
+    config: finalCfg || defaultConfig(),
+    isLegacy: record.isLegacy,
+  };
 }

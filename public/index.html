@@ -27,6 +27,7 @@
           <p id="currentRoleDesc">修改后回到客户端点击更新订阅即刻生效</p>
         </div>
         <div class="actions">
+          <button class="btn btn-success" id="migrateBtn" style="display:none;" onclick="migrateLegacyKv()">一键合并旧 KV</button>
           <button class="btn btn-primary" id="addSubToggleBtn" style="display:none;" onclick="toggleAddSubForm()">+ 新增 / 修改订阅</button>
           <button class="btn" onclick="loadSubs()">刷新并重检</button>
           <button class="btn btn-danger" onclick="logout()">切换账号 / 退出</button>
