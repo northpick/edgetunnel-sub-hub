@@ -5,6 +5,7 @@ export const STATIC_USERS = {
 
 // KV 保留键与前缀
 export const CFG_PREFIX = '__cfg__:';
+export const ADMIN_PASS_KEY = '__ADMIN_PASS__';
 
 // 常用国家预设
 export const PRESET_COUNTRIES = [

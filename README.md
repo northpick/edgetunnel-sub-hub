@@ -23,11 +23,11 @@
 
 - **多文件架构 + Static Assets 托管**：从单文件 `_worker.js` 重构为 `src/`（模块化后端）+ `public/`（纯静态前端）。管理面板页面由边缘直接托管，**不消耗每日 10 万次 Worker 请求额度**；仅 `/api/*`、`/sub/*`、`/ips/*` 触发 Worker。
 - **纯净单职责架构（直接访问 `/` 即管理面板）**：移除原内置主页与独立转换器页面，适合直接绑定独立子域名（如 `sub.example.com`）部署，KV 空间完全专用于订阅配置（旧路径 `/manager` 自动 302 重定向到 `/`）。
-- **按 KV 键名隔离登录**：废弃全局密码 `__ADMIN_PASS__`。用户输入自己对应的 `SUB_KV` 键名（如 `aaa`）即可独立管理该订阅配置，无法查看或误改他人订阅。
+- **双模式登录（单键隔离 + 管理员全局）**：普通用户输入自己对应的 `SUB_KV` 键名（如 `aaa`）仅能查看和修改该订阅；管理员输入 `__ADMIN_PASS__`（或 Worker 加密变量 `ADMIN_PASSWORD`）可查看、增删并集中管理全部订阅。
 - **自定义抓取 IP 数量与随机抽样**：支持为每条订阅单独设置每国抓取上限（默认 `50`，填 `0` 表示不限制）以及超限时随机抽样开关，也支持在订阅链接上临时传参覆盖（如 `/sub/aaa?limit=20`）。
 - **开源友好配置**：`wrangler.jsonc` 不写死个人 KV ID，关联 GitHub 部署时支持 Cloudflare 自动创建并绑定 `SUB_KV`。
 
-> **从 v1.x 升级说明**：v2.0.0 改为多文件工程，请使用 **Cloudflare Git 集成**或 **Wrangler CLI** 部署（不再支持控制台粘贴单文件）。升级后可在 `SUB_KV` 中删除旧键 `__ADMIN_PASS__`，订阅标识的增删直接在 Cloudflare KV 控制台管理。
+> **从 v1.x 升级说明**：v2.0.0 改为多文件工程，请使用 **Cloudflare Git 集成**或 **Wrangler CLI** 部署（不再支持控制台粘贴单文件）。原有 `__ADMIN_PASS__` / `ADMIN_PASSWORD` 继续有效，输入后进入管理员全局视图；普通用户直接输入自己的订阅键名即可隔离登录。
 
 ### 💡 核心能力
 
@@ -138,7 +138,7 @@ Worker 会自动为解析不出 A 记录的国家生成 `回退` 节点（使用
 
 - **Multi-File Workers + Static Assets**: Refactored from single-file `_worker.js` into modular `src/` + static `public/`. The web UI is served directly from the edge without consuming your daily Worker request quota.
 - **Focused Single-Purpose Hub (Panel Directly at `/`)**: Removed the landing page and standalone converter/proxy routes so `edgetunnel-sub-hub` can be mounted cleanly on its own subdomain (e.g., `sub.example.com`) with a dedicated `SUB_KV` namespace. Legacy `/manager` redirects to `/`.
-- **Per-KV-Key Isolated Login**: Global `__ADMIN_PASS__` is removed. Sign in with your own `SUB_KV` key name (e.g., `aaa`) to view and update only that subscription.
+- **Dual-Mode Login (Scoped User + Global Admin)**: Regular users sign in with their own `SUB_KV` key name (e.g., `aaa`) for isolated access; admins sign in with `__ADMIN_PASS__` (or Worker secret `ADMIN_PASSWORD`) to view, add, edit, and delete all subscriptions.
 - **Custom IP Limit & Random Sampling**: Configurable per-country IP cap (`50` by default, `0` = unlimited) and random sampling per subscription, or override on the fly via `?limit=20`.
 - **Zero-Config Public Repo**: `wrangler.jsonc` omits hardcoded KV IDs and uses Cloudflare automatic provisioning for one-click Git deployments.
 

@@ -3,32 +3,52 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EdgeSub-Hub · 独立订阅管理</title>
+  <title>EdgeSub-Hub · 订阅管理</title>
   <link rel="stylesheet" href="/css/manager.css">
 </head>
 <body>
   <div class="wrap">
-    <!-- 按 KV 键名登录 -->
+    <!-- 登录页：支持单订阅 KV 键名或管理员密码 -->
     <div id="loginView" class="card login-box">
-      <h2>🔐 订阅独立管理</h2>
-      <p>输入你对应的 <code>SUB_KV</code> 键名（例如 <code>aaa</code>），仅能查看和修改该订阅的配置</p>
+      <h2>🔐 EdgeSub-Hub 订阅管理</h2>
+      <p>输入对应的 <code>SUB_KV</code> 键名（如 <code>aaa</code>）仅管理该订阅；输入管理员密码可查看并管理全部订阅</p>
       <div class="login-form">
-        <input type="password" id="tokenInput" placeholder="请输入你的订阅标识（KV 键名）" autocomplete="off">
-        <button class="btn btn-primary" onclick="doLogin()">进入该订阅配置</button>
+        <input type="password" id="tokenInput" placeholder="请输入订阅标识（KV 键名）或管理员密码" autocomplete="off">
+        <button class="btn btn-primary" onclick="doLogin()">进入管理面板</button>
       </div>
       <div id="loginErr" class="err-tip"></div>
     </div>
 
-    <!-- 单订阅隔离管理面板 -->
+    <!-- 主管理面板（单订阅 / 管理员全量自动适配） -->
     <div id="mainView" style="display:none;">
       <div class="topbar">
         <div>
-          <h1>🌍 EdgeSub-Hub · <span id="currentTokenTitle"></span></h1>
-          <p>当前仅操作该订阅配置，修改后回到客户端点击更新订阅即刻生效</p>
+          <h1>🌍 EdgeSub-Hub · <span id="currentRoleTitle"></span></h1>
+          <p id="currentRoleDesc">修改后回到客户端点击更新订阅即刻生效</p>
         </div>
         <div class="actions">
-          <button class="btn" onclick="loadCurrentSub()">刷新并重检</button>
-          <button class="btn btn-danger" onclick="logout()">切换标识 / 退出</button>
+          <button class="btn btn-primary" id="addSubToggleBtn" style="display:none;" onclick="toggleAddSubForm()">+ 新增 / 修改订阅</button>
+          <button class="btn" onclick="loadSubs()">刷新并重检</button>
+          <button class="btn btn-danger" onclick="logout()">切换账号 / 退出</button>
+        </div>
+      </div>
+
+      <!-- 管理员专属：新增 / 修改订阅表单 -->
+      <div id="addSubBox" class="card" style="display:none;">
+        <div class="section-label">新增或更新 SUB_KV 订阅链接（仅管理员）</div>
+        <div class="adv-grid" style="border-top:none;padding-top:4px;">
+          <div class="field">
+            <label>订阅标识（KV 键名，如 aaa）</label>
+            <input type="text" id="newSubToken" placeholder="例如 aaa 或 my_et">
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <label>上游原始订阅链接（EdgeTunnel / BPB）</label>
+            <input type="text" id="newSubUrl" placeholder="https://...">
+          </div>
+        </div>
+        <div class="checks-row" style="justify-content:flex-end;">
+          <button class="btn btn-sm" onclick="toggleAddSubForm(false)">取消</button>
+          <button class="btn btn-success btn-sm" onclick="saveNewSub()">保存到 KV</button>
         </div>
       </div>
 
