@@ -200,9 +200,10 @@ function parseCountriesInput(val) {
 function getStatusText(item) {
   const cfg = item.config || {};
   const limitLabel = cfg.limit > 0 ? `上限 ${cfg.limit}` : '不限数量';
-  if (cfg.mode === 'custom') return `已生效：自定义 (${limitLabel})`;
+  const entryLabel = cfg.sameEntryExit === false ? '优选入口' : '出入口一致';
+  if (cfg.mode === 'custom') return `已生效：自定义 · ${entryLabel} (${limitLabel})`;
   if (cfg.mode === 'country' && cfg.countries && cfg.countries.length > 0) {
-    return `已生效：${cfg.countries.join(', ')} · ${limitLabel}`;
+    return `已生效：${cfg.countries.join(', ')} · ${entryLabel} · ${limitLabel}`;
   }
   return '原样转发（未重写）';
 }
@@ -301,11 +302,22 @@ function buildCardHtml(item, idx) {
             <span>超限时随机抽样（更新订阅自动换新 IP）</span>
           </label>
           <label class="checkbox-row">
+            <input type="checkbox" id="sameEntryExitCheck_${idx}" ${cfg.sameEntryExit !== false ? 'checked' : ''} onchange="onSameEntryExitChange(${idx})">
+            <span>出入口 IP 一致（取消勾选则入口走低延迟优选，减少 -1）</span>
+          </label>
+          <label class="checkbox-row">
             <input type="checkbox" id="pyipCheck_${idx}" ${cfg.setProxyIp !== false ? 'checked' : ''}>
             <span>同时写入路径 proxyip</span>
           </label>
         </div>
         <button class="btn btn-success btn-sm" onclick="saveAdvanced(${idx})">保存当前参数</button>
+      </div>
+
+      <div id="entryHostWrap_${idx}" style="margin-top:12px;display:${cfg.sameEntryExit === false ? 'block' : 'none'};">
+        <div class="field">
+          <label>低延迟入口优选域名或 IP（留空则沿用上游模板原入口；如 cf.090227.xyz 或 104.16.x.x:443）</label>
+          <input type="text" id="entryHostInput_${idx}" value="${escapeHtml(cfg.entryHost || '')}" placeholder="留空沿用上游原入口，或填优选域名/IP">
+        </div>
       </div>
 
       <div id="customWrap_${idx}" style="margin-top:12px;display:${cfg.mode === 'custom' ? 'block' : 'none'};">
@@ -338,12 +350,24 @@ function renderSingleCard(idx) {
   card.replaceWith(wrapper.firstElementChild);
 }
 
+function onSameEntryExitChange(idx) {
+  const chk = document.getElementById(`sameEntryExitCheck_${idx}`);
+  const wrap = document.getElementById(`entryHostWrap_${idx}`);
+  const pyip = document.getElementById(`pyipCheck_${idx}`);
+  if (!chk || !wrap) return;
+  const same = chk.checked;
+  wrap.style.display = same ? 'none' : 'block';
+  if (!same && pyip) pyip.checked = true;
+}
+
 function readFormMeta(idx) {
   const prev = (CURRENT_ITEMS[idx] && CURRENT_ITEMS[idx].config) || {};
   const srcEl = document.getElementById(`srcSelect_${idx}`);
   const limitEl = document.getElementById(`limitInput_${idx}`);
   const portEl = document.getElementById(`portInput_${idx}`);
   const shuffleEl = document.getElementById(`shuffleCheck_${idx}`);
+  const sameEntryEl = document.getElementById(`sameEntryExitCheck_${idx}`);
+  const entryHostEl = document.getElementById(`entryHostInput_${idx}`);
   const pyipEl = document.getElementById(`pyipCheck_${idx}`);
   const customEl = document.getElementById(`customText_${idx}`);
 
@@ -355,6 +379,8 @@ function readFormMeta(idx) {
     limit,
     port: parseInt(portEl ? portEl.value : (prev.port || 443), 10) || 443,
     shuffle: shuffleEl ? shuffleEl.checked : prev.shuffle !== false,
+    sameEntryExit: sameEntryEl ? sameEntryEl.checked : prev.sameEntryExit !== false,
+    entryHost: entryHostEl ? entryHostEl.value.trim() : (prev.entryHost || ''),
     setProxyIp: pyipEl ? pyipEl.checked : prev.setProxyIp !== false,
     customText: customEl ? customEl.value : (prev.customText || ''),
   };

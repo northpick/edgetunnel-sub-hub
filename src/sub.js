@@ -199,9 +199,14 @@ export async function rewriteEdgeTunnelSub(rawText, cfg, b64Param) {
   const resolved = await resolveConfigEntries(cfg);
   if (resolved.entries.length === 0) return null;
 
+  const cloneOpts = {
+    setProxyIp: cfg.setProxyIp !== false,
+    sameEntryExit: cfg.sameEntryExit !== false,
+    entryHost: cfg.entryHost || '',
+  };
   const newNodes = [];
   for (const entry of resolved.entries) {
-    const cloned = cloneNodeFromTemplate(templateUri, entry, cfg.setProxyIp !== false);
+    const cloned = cloneNodeFromTemplate(templateUri, entry, cloneOpts);
     if (cloned) newNodes.push(cloned);
   }
   if (newNodes.length === 0) return null;
@@ -212,7 +217,34 @@ export async function rewriteEdgeTunnelSub(rawText, cfg, b64Param) {
   return plainOutput;
 }
 
-function cloneNodeFromTemplate(templateUri, entry, setProxyIp) {
+function parseCustomEntry(rawEntry, fallbackHost, fallbackPort) {
+  const clean = String(rawEntry || '').trim();
+  if (!clean) {
+    return { host: fallbackHost, port: fallbackPort };
+  }
+  if (clean.startsWith('[')) {
+    const closeIdx = clean.indexOf(']');
+    if (closeIdx > 0) {
+      const host = clean.slice(1, closeIdx);
+      const rest = clean.slice(closeIdx + 1);
+      if (rest.startsWith(':')) {
+        const p = parseInt(rest.slice(1), 10);
+        if (Number.isInteger(p) && p > 0 && p <= 65535) return { host, port: p };
+      }
+      return { host, port: fallbackPort };
+    }
+  }
+  const lastColon = clean.lastIndexOf(':');
+  if (lastColon > 0 && clean.indexOf(':') === lastColon) {
+    const maybePort = parseInt(clean.slice(lastColon + 1), 10);
+    if (Number.isInteger(maybePort) && maybePort > 0 && maybePort <= 65535) {
+      return { host: clean.slice(0, lastColon).trim(), port: maybePort };
+    }
+  }
+  return { host: clean, port: fallbackPort };
+}
+
+function cloneNodeFromTemplate(templateUri, entry, opts) {
   const match = templateUri.match(/^(vless|trojan):\/\/(.*)$/i);
   if (!match) return null;
 
@@ -224,15 +256,29 @@ function cloneNodeFromTemplate(templateUri, entry, setProxyIp) {
     return null;
   }
 
+  const sameEntryExit = typeof opts === 'object' ? opts.sameEntryExit !== false : true;
+  const setProxyIp = typeof opts === 'object' ? opts.setProxyIp !== false : Boolean(opts);
+  const customEntryHost = typeof opts === 'object' ? (opts.entryHost || '') : '';
+
   const origHost = u.hostname;
+  const origPort = parseInt(u.port, 10) || entry.port || 443;
   const tlsPorts = new Set([443, 2053, 2083, 2087, 2096, 8443]);
 
   if (!u.searchParams.get('host') && origHost && !isIpAddress(origHost)) {
     u.searchParams.set('host', origHost);
   }
 
+  // 决定客户端直连的入口地址与端口
+  let connectHost = entry.host;
+  let connectPort = entry.port;
+  if (!sameEntryExit) {
+    const parsedEntry = parseCustomEntry(customEntryHost, origHost || entry.host, origPort);
+    connectHost = parsedEntry.host;
+    connectPort = parsedEntry.port;
+  }
+
   const curSecurity = (u.searchParams.get('security') || '').toLowerCase();
-  if (tlsPorts.has(entry.port) && curSecurity !== 'tls' && curSecurity !== 'reality') {
+  if (tlsPorts.has(connectPort) && curSecurity !== 'tls' && curSecurity !== 'reality') {
     u.searchParams.set('security', 'tls');
   }
   if ((u.searchParams.get('security') || '').toLowerCase() === 'tls' && !u.searchParams.get('sni')) {
@@ -240,7 +286,8 @@ function cloneNodeFromTemplate(templateUri, entry, setProxyIp) {
     if (fallbackSni) u.searchParams.set('sni', fallbackSni);
   }
 
-  if (setProxyIp) {
+  // 当取消「出入口 IP 一致」时，必须强制写入 path proxyip，否则反代国家不会生效
+  if (setProxyIp || !sameEntryExit) {
     let rawPath = u.searchParams.get('path') || '/';
     if (!rawPath.startsWith('/')) rawPath = '/' + rawPath;
     try {
@@ -258,13 +305,15 @@ function cloneNodeFromTemplate(templateUri, entry, setProxyIp) {
 
   const auth = u.password ? `${u.username}:${u.password}` : u.username;
   const hostStr =
-    entry.host.includes(':') && !entry.host.startsWith('[')
-      ? `[${entry.host}]`
-      : entry.host;
+    connectHost.includes(':') && !connectHost.startsWith('[')
+      ? `[${connectHost}]`
+      : connectHost;
   const query = u.searchParams.toString().replace(/\+/g, '%20');
-  const remark = `${entry.label} | ${entry.host}`;
+  const remark = sameEntryExit
+    ? `${entry.label} | ${entry.host}`
+    : `${entry.label} | 优选→${entry.host}`;
 
-  return `${scheme}://${auth}@${hostStr}:${entry.port}?${query}#${encodeURIComponent(remark)}`;
+  return `${scheme}://${auth}@${hostStr}:${connectPort}?${query}#${encodeURIComponent(remark)}`;
 }
 
 // ==========================================

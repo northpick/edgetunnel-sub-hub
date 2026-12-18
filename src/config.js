@@ -67,6 +67,8 @@ export function defaultConfig() {
     limit: 50,         // 每国抓取上限（custom 模式为总上限），0 表示不限制
     shuffle: true,     // 超过上限时随机抽样
     setProxyIp: true,
+    sameEntryExit: true, // 出入口 IP 一致（false 时入口走低延迟优选地址，反代 IP 仅写入 proxyip）
+    entryHost: '',       // 低延迟入口优选域名或 IP（留空沿用上游模板原入口）
   };
 }
 
@@ -119,8 +121,10 @@ export function sanitizeConfig(raw) {
 
   const shuffle = raw.shuffle !== false;
   const setProxyIp = raw.setProxyIp !== false;
+  const sameEntryExit = raw.sameEntryExit !== false;
+  const entryHost = typeof raw.entryHost === 'string' ? raw.entryHost.trim().slice(0, 255) : '';
 
-  return { mode, countries, source, customText, port, limit, shuffle, setProxyIp };
+  return { mode, countries, source, customText, port, limit, shuffle, setProxyIp, sameEntryExit, entryHost };
 }
 
 // 解析单条 KV 值：支持新版合并 JSON { url, config }，并无缝兼容旧版纯 URL 字符串
