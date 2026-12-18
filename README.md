@@ -2,9 +2,9 @@
 
 # 🌍 EdgeSub-Hub
 
-**基于 Cloudflare Workers + Static Assets 的 EdgeTunnel 订阅聚合、单键隔离多国优选 IP 管理与节点转换面板**
+**基于 Cloudflare Workers + Static Assets 的 EdgeTunnel 订阅聚合与单键隔离多国优选 IP 管理面板**
 
-**Cloudflare Workers + Static Assets Hub for EdgeTunnel Subscription Aggregation, Scoped Multi-Country ProxyIP Switching & BPB Node Conversion**
+**Cloudflare Workers + Static Assets Hub for EdgeTunnel Subscription Aggregation & Scoped Multi-Country ProxyIP Switching**
 
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20Static%20Assets-F38020?style=flat-square&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 [![Clients: v2rayN & v2rayNG](https://img.shields.io/badge/Clients-v2rayN%20%7C%20v2rayNG-0EA5E9?style=flat-square)](https://github.com/2dust/v2rayN)
@@ -21,23 +21,20 @@
 
 ### 🆕 v2.0.0 重大更新（破坏性变更）
 
-- **多文件架构 + Static Assets 托管**：从单文件 `_worker.js` 重构为 `src/`（模块化后端）+ `public/`（纯静态前端）。HTML / CSS / JS 由边缘直接托管，**不消耗每日 10 万次 Worker 请求额度**；仅 `/api/*`、`/proxy`、`/sub/*`、`/ips/*` 触发 Worker。
-- **`/manager` 按 KV 键名隔离登录**：废弃全局密码 `__ADMIN_PASS__`。用户输入自己对应的 `SUB_KV` 键名（如 `aaa`）即可独立管理该订阅配置，无法查看或误改其他键。
-- **`/proxy` 代理接口加锁**：外部抓取代理强制校验密码，密码存放在 `SUB_KV` 的 `__PROXY_PASS__` 键中（或 Worker 加密变量 `PROXY_PASSWORD`）；未配置时默认拒绝访问，防止被刷额度。
-- **自定义抓取 IP 数量与随机抽样**：支持为每条订阅单独设置每国抓取上限（默认 `10`，填 `0` 表示不限制）以及超限时随机抽样开关，也支持在订阅链接上临时传参覆盖（如 `/sub/aaa?limit=8`）。
+- **多文件架构 + Static Assets 托管**：从单文件 `_worker.js` 重构为 `src/`（模块化后端）+ `public/`（纯静态前端）。管理面板页面由边缘直接托管，**不消耗每日 10 万次 Worker 请求额度**；仅 `/api/*`、`/sub/*`、`/ips/*` 触发 Worker。
+- **纯净单职责架构（直接访问 `/` 即管理面板）**：移除原内置主页与独立转换器页面，适合直接绑定独立子域名（如 `sub.example.com`）部署，KV 空间完全专用于订阅配置（旧路径 `/manager` 自动 302 重定向到 `/`）。
+- **按 KV 键名隔离登录**：废弃全局密码 `__ADMIN_PASS__`。用户输入自己对应的 `SUB_KV` 键名（如 `aaa`）即可独立管理该订阅配置，无法查看或误改他人订阅。
+- **自定义抓取 IP 数量与随机抽样**：支持为每条订阅单独设置每国抓取上限（默认 `50`，填 `0` 表示不限制）以及超限时随机抽样开关，也支持在订阅链接上临时传参覆盖（如 `/sub/aaa?limit=20`）。
+- **开源友好配置**：`wrangler.jsonc` 不写死个人 KV ID，关联 GitHub 部署时支持 Cloudflare 自动创建并绑定 `SUB_KV`。
 
-> **从 v1.x 升级说明**：v2.0.0 改为多文件工程，请使用 **Wrangler CLI** 或 **Cloudflare Git 集成**部署（不再支持在控制台粘贴单文件）。升级后可在 `SUB_KV` 中删除旧键 `__ADMIN_PASS__`，并按需新增 `__PROXY_PASS__`；订阅标识的增删直接在 Cloudflare KV 控制台管理。
+> **从 v1.x 升级说明**：v2.0.0 改为多文件工程，请使用 **Cloudflare Git 集成**或 **Wrangler CLI** 部署（不再支持控制台粘贴单文件）。升级后可在 `SUB_KV` 中删除旧键 `__ADMIN_PASS__`，订阅标识的增删直接在 Cloudflare KV 控制台管理。
 
-### 💡 核心解决 4 大痛点
+### 💡 核心能力
 
-1. **订阅链接散落各处，切国家要反复改后台？**
-   把所有原始 EdgeTunnel / BPB 订阅收口到同一个自定义域名下（`/sub/<你的标识>`），在 `/manager/` 面板里一键切换国家并自动保存，**零改动原 EdgeTunnel 后台**，客户端刷新订阅即刻生效。
-2. **公共反代域名只出 1 条节点，抽到失效 IP（`-1`）只能干等？**
-   Worker 实时通过 Cloudflare DoH (`1.1.1.1`) 解包 `ProxyIP.<国家>.CMLiussss.net`、`proxyip.<国家>.fxxk.dedyn.io`（支持双源合并去重）背后的 A 记录，按你设定的数量上限与抽样规则生成独立节点，在 **v2rayN / v2rayNG** 中批量测真连接即可。
-3. **多人共用或分设备订阅，怕误触别人的配置？**
-   `/manager/` 严格按 `SUB_KV` 键名隔离登录：输入 `aaa` 只能查看、检测、预览和修改 `aaa` 对应的配置，互相不可见、互不干扰。
-4. **旧订阅太多，记不清上游原本是哪个国家？**
-   打开 `/manager/` 自动拉取上游订阅，从 `proxyip` 路径、主机名、国旗 Emoji、中文地名及机场三字码（`NRT`/`LAX`/`SIN` 等）反推当前国家，识别不到则明确标为 `UNKNOWN`。
+- **单子域多订阅聚合**：绑定 1 个自定义子域名（如 `sub.example.com`），通过 `/sub/<标识>` 统一分发 KV 中的 EdgeTunnel / BPB 订阅（BPB JSON 订阅仍自动识别转换为标准节点）。
+- **DoH 实时解包全量反代 IP**：拉取订阅时实时解析 `ProxyIP.<国家>.CMLiussss.net`、`proxyip.<国家>.fxxk.dedyn.io`（支持双源合并去重）或自定义域名/IP，按上限抽样并自动注入路径 `proxyip`。
+- **单键隔离管理面板（`/`）**：输入自己的 `SUB_KV` 键名登录，支持上游国家自动识别、11 个常用国家预设 + 任意两位 ISO 代码多选、实时 IP 预览与自动保存。
+- **纯文本优选 API（`/ips/<标识>`）**：输出 `IP:端口#标签` 列表，支持 `?cc=US,JP&limit=50` 临时覆盖。
 
 > **📱 客户端适配说明**：`/sub/<标识>` 输出标准 **VLESS / Trojan 节点列表（Base64 / 明文）**，主要适配并验证于 **v2rayN（桌面端）** 与 **v2rayNG（Android）**。如需原样透传上游订阅可附加 `?pass=1`。
 
@@ -54,19 +51,12 @@ edgetunnel-sub-hub/
 │   ├── utils.js          # Base64、IP 判断、随机抽样、JSON 响应
 │   ├── sub.js            # BPB 转换、DoH 解包、数量限制、EdgeTunnel 重写
 │   ├── detect.js         # 上游订阅国家自动识别
-│   └── api.js            # /manager 隔离接口与 /proxy 鉴权接口
+│   └── api.js            # 单键隔离管理接口 (/api/*)
 └── public/
-    ├── index.html        # 导航首页
+    ├── index.html        # 独立订阅管理面板（根路径 /）
     ├── css/
-    │   ├── home.css
-    │   ├── converter.css
     │   └── manager.css
-    ├── converter/
-    │   └── index.html    # BPB JSON 节点转换器
-    ├── manager/
-    │   └── index.html    # 独立订阅管理面板
     └── js/
-        ├── converter.js
         └── manager.js
 ```
 
@@ -79,51 +69,41 @@ flowchart LR
     B -->|"2. 拉取上游节点模板"| D["上游 EdgeTunnel / BPB 订阅"]
     B -->|"3. DoH 实时解包并按上限抽样"| E["Cloudflare DoH (1.1.1.1)"]
     B -->|"4. 克隆节点并注入 proxyip 返回"| A
-    F["独立管理面板 (/manager/)"] -->|"单键隔离读写配置"| B
+    F["独立管理面板 (/)"] -->|"单键隔离读写配置"| B
 ```
 
 ### 🚀 快速部署
 
-#### 1. 准备 `SUB_KV` 命名空间
+#### 方式 A：GitHub 关联自动部署（推荐）
 
-在 [Cloudflare 控制台](https://dash.cloudflare.com/) → **存储和数据库** → **KV** 中创建（或复用）命名空间 `SUB_KV`，按需写入以下键值对：
+1. Fork 或推送本仓库到 GitHub。
+2. 在 [Cloudflare 控制台](https://dash.cloudflare.com/) → **Workers 和 Pages** → **创建** → **连接到 Git**，选择本仓库直接部署（Cloudflare 会自动创建并绑定 `SUB_KV` 命名空间）。
+3. 在 Worker 的 **设置 → 域和路由** 中添加自定义域名（如 `sub.example.com`）。
+4. 打开绑定的 `SUB_KV` 命名空间，添加你的订阅键值对（例如：键 `aaa`，值 `https://你的上游订阅链接`），随后访问 `https://sub.example.com/` 输入 `aaa` 即可管理。
 
-- **订阅记录**：键为自定义标识（如 `aaa`），值为你的原始 EdgeTunnel 或 BPB 订阅链接。
-- **代理密码（可选，用于 `/converter/` 远程拉取）**：
-  - 键：`__PROXY_PASS__`
-  - 值：你设定的代理密码（也可改为 Worker 加密变量 `PROXY_PASSWORD`，环境变量优先级高于 KV）。
+#### 方式 B：本地 Wrangler CLI 部署
 
-#### 2. 部署方式（二选一）
+```bash
+npm install
+npx wrangler login
+npx wrangler deploy
+```
 
-- **方式 A：本地 Wrangler CLI 部署（推荐）**
-  1. 编辑 `wrangler.jsonc`，将 `id` 替换为你的 `SUB_KV` 真实命名空间 ID。
-  2. 在项目根目录执行：
-     ```bash
-     npm install
-     npx wrangler login
-     npx wrangler dev      # 本地预览（可选）
-     npx wrangler deploy   # 一键部署 Worker 与静态资源
-     ```
-- **方式 B：GitHub 关联自动部署**
-  1. Fork 或推送本仓库到 GitHub。
-  2. 在 Cloudflare 控制台 → **Workers 和 Pages** → **连接到 Git**，选择本仓库。
-  3. 在 Worker **设置 → 绑定** 中确认绑定 KV 变量名 `SUB_KV`，并在 **域和路由** 绑定自定义域名。
+*(如需复用已有 KV 命名空间，可在本地新建被 `.gitignore` 忽略的 `wrangler.local.jsonc` 填入真实 `id`，并用 `npx wrangler deploy -c wrangler.local.jsonc` 部署。)*
 
 ### 🔗 路由与 URL 参数速查
 
 | 路径 / 参数 | 说明 | 示例 |
 | :--- | :--- | :--- |
-| `/` | 工具导航首页（静态托管） | `https://你的域名/` |
-| `/manager/` | 单键隔离订阅管理面板（输入 KV 键名登录） | `https://你的域名/manager/` |
-| `/converter/` | BPB JSON 节点转换器（远程拉取需代理密码） | `https://你的域名/converter/` |
-| `/sub/<标识>` | 聚合订阅入口（填入 v2rayN / v2rayNG） | `https://你的域名/sub/aaa` |
-| `/sub/<标识>?cc=US,JP&limit=8` | 临时覆盖目标国家与每国 IP 上限（不改 KV） | `https://你的域名/sub/aaa?cc=US,JP&limit=8` |
-| `/sub/<标识>?pass=1` | 跳过重写与转换，原样透传上游订阅 | `https://你的域名/sub/aaa?pass=1` |
-| `/sub/<标识>?b64=1` / `0` | 强制输出 Base64 (`1`) 或明文 (`0`) | `https://你的域名/sub/aaa?b64=1` |
-| `/ips/<标识>` | 输出纯文本 `IP:端口#标签` 列表（支持 `?cc=&limit=`） | `https://你的域名/ips/aaa` |
-| `/proxy?url=...` | 受密码保护的远程拉取接口（请求头 `X-Proxy-Pass`） | `https://你的域名/proxy?url=https://...` |
+| `/` | 单键隔离订阅管理面板（输入 KV 键名登录） | `https://sub.example.com/` |
+| `/manager` | 兼容旧路径，自动 302 重定向到 `/` | `https://sub.example.com/manager` |
+| `/sub/<标识>` | 聚合订阅入口（填入 v2rayN / v2rayNG） | `https://sub.example.com/sub/aaa` |
+| `/sub/<标识>?cc=US,JP&limit=20` | 临时覆盖目标国家与每国 IP 上限（不改 KV） | `https://sub.example.com/sub/aaa?cc=US,JP&limit=20` |
+| `/sub/<标识>?pass=1` | 跳过重写与转换，原样透传上游订阅 | `https://sub.example.com/sub/aaa?pass=1` |
+| `/sub/<标识>?b64=1` / `0` | 强制输出 Base64 (`1`) 或明文 (`0`) | `https://sub.example.com/sub/aaa?b64=1` |
+| `/ips/<标识>` | 输出纯文本 `IP:端口#标签` 列表（支持 `?cc=&limit=`） | `https://sub.example.com/ips/aaa` |
 
-> **KV 保留键说明**：所有双下划线 `__` 开头的键为系统内部键（`__PROXY_PASS__` 存代理密码，`__cfg__:<标识>` 存对应订阅的配置），不可作为订阅标识访问或登录。
+> **KV 保留键说明**：所有双下划线 `__` 开头的键为系统内部键（如 `__cfg__:<标识>` 存对应订阅的配置），不可作为订阅标识访问或登录。
 
 ### 🛠️ 常见问题（FAQ）
 
@@ -137,7 +117,7 @@ flowchart LR
 </details>
 
 <details>
-<summary><b>2. 刚在 `/manager/` 切完国家，立刻更新订阅还是旧地区？</b></summary>
+<summary><b>2. 刚切完国家，立刻更新订阅还是旧地区？</b></summary>
 
 Cloudflare KV 为全球最终一致性存储，同区域通常秒级生效，跨区域偶有 10～30 秒同步延迟。稍等十几秒再刷新一次订阅即可。
 
@@ -156,45 +136,29 @@ Worker 会自动为解析不出 A 记录的国家生成 `回退` 节点（使用
 
 ### 🆕 What's New in v2.0.0 (Breaking Changes)
 
-- **Multi-File Workers + Static Assets**: Refactored from single-file `_worker.js` into modular `src/` + static `public/`. Static HTML/CSS/JS pages are served directly from the edge without consuming your daily Worker request quota; only `/api/*`, `/proxy`, `/sub/*`, and `/ips/*` invoke the Worker.
-- **Per-KV-Key Isolated `/manager/` Login**: Global `__ADMIN_PASS__` is removed. Users sign in with their own `SUB_KV` key name (e.g., `aaa`) and can only inspect, preview, and update that specific subscription.
-- **Password-Protected `/proxy` Endpoint**: Requires `__PROXY_PASS__` in `SUB_KV` (or Worker secret `PROXY_PASSWORD`). Denied by default when unset to prevent quota abuse.
-- **Custom IP Limit & Random Sampling**: Configure a per-country IP cap (`10` by default, `0` = unlimited) and random sampling per subscription, or override on the fly via `?limit=8`.
-
-> **Upgrading from v1.x**: Deploy via **Wrangler CLI** or **Cloudflare Git Integration** instead of pasting `_worker.js`. Remove `__ADMIN_PASS__` from `SUB_KV` and add `__PROXY_PASS__` if you use remote fetching in `/converter/`.
-
-### ✨ Key Features
-
-- **Single-Domain Subscription Hub**: Consolidate all EdgeTunnel and BPB subscriptions under one custom domain via `/sub/<token>`.
-- **Scoped `/manager/` Panel**: Key-isolated dashboard with multi-country selection (11 presets + arbitrary 2-letter ISO codes), upstream country auto-detection, live DoH IP preview, and 350ms debounced auto-save.
-- **Flexible ProxyIP Sources & Limits**: Supports `CMLiussss`, `fxxk.dedyn.io`, `Dual-Source Merge`, and `Custom Domains/IPs`, with configurable per-country limits and random sampling.
-- **Built-in BPB JSON Converter (`/converter/`)**: Converts BPB Xray JSON arrays into standard VLESS/Trojan URIs, backed by the password-protected `/proxy` endpoint.
-- **Plain-Text IP API (`/ips/<token>`)**: Outputs `IP:port#label` lines for EdgeTunnel 2.0 Preferred IP APIs.
+- **Multi-File Workers + Static Assets**: Refactored from single-file `_worker.js` into modular `src/` + static `public/`. The web UI is served directly from the edge without consuming your daily Worker request quota.
+- **Focused Single-Purpose Hub (Panel Directly at `/`)**: Removed the landing page and standalone converter/proxy routes so `edgetunnel-sub-hub` can be mounted cleanly on its own subdomain (e.g., `sub.example.com`) with a dedicated `SUB_KV` namespace. Legacy `/manager` redirects to `/`.
+- **Per-KV-Key Isolated Login**: Global `__ADMIN_PASS__` is removed. Sign in with your own `SUB_KV` key name (e.g., `aaa`) to view and update only that subscription.
+- **Custom IP Limit & Random Sampling**: Configurable per-country IP cap (`50` by default, `0` = unlimited) and random sampling per subscription, or override on the fly via `?limit=20`.
+- **Zero-Config Public Repo**: `wrangler.jsonc` omits hardcoded KV IDs and uses Cloudflare automatic provisioning for one-click Git deployments.
 
 ### 🚀 Quick Start
 
-1. **Configure `SUB_KV`**: Create a KV namespace in Cloudflare, add subscription entries (`key = <token>`, `value = <upstream URL>`), and optionally add `__PROXY_PASS__` for `/converter/` remote fetching.
-2. **Deploy with Wrangler CLI** (or connect your GitHub repo in Cloudflare Workers & Pages):
-   ```bash
-   npm install
-   # Edit wrangler.jsonc and fill in your SUB_KV namespace id
-   npx wrangler login
-   npx wrangler deploy
-   ```
+1. Fork or push this repo to GitHub and connect it in **Cloudflare Dashboard → Workers & Pages → Connect to Git** (`SUB_KV` will be auto-provisioned).
+2. Attach a custom subdomain (e.g., `sub.example.com`) under **Settings → Domains & Routes**.
+3. Add your subscription entries in `SUB_KV` (`key = <token>`, `value = <upstream URL>`), then open `https://sub.example.com/` and sign in with `<token>`.
 
 ### 🔗 Endpoints & Query Parameters
 
 | Route / Parameter | Description | Example |
 | :--- | :--- | :--- |
-| `/` | Static hub landing page | `https://your-domain/` |
-| `/manager/` | Per-KV-key isolated subscription manager | `https://your-domain/manager/` |
-| `/converter/` | BPB JSON to VLESS/Trojan converter | `https://your-domain/converter/` |
-| `/sub/<token>` | Unified subscription endpoint for v2rayN / v2rayNG | `https://your-domain/sub/aaa` |
-| `/sub/<token>?cc=US,JP&limit=8` | One-off country & IP-limit override | `https://your-domain/sub/aaa?cc=US,JP&limit=8` |
-| `/sub/<token>?pass=1` | Bypass rewriting and forward upstream as-is | `https://your-domain/sub/aaa?pass=1` |
-| `/sub/<token>?b64=1` / `0` | Force Base64 (`1`) or plain text (`0`) output | `https://your-domain/sub/aaa?b64=1` |
-| `/ips/<token>` | Plain-text `IP:port#label` list (supports `?cc=&limit=`) | `https://your-domain/ips/aaa` |
-| `/proxy?url=...` | Password-protected CORS proxy (`X-Proxy-Pass` header) | `https://your-domain/proxy?url=https://...` |
+| `/` | Per-KV-key isolated subscription manager | `https://sub.example.com/` |
+| `/manager` | Legacy redirect to `/` | `https://sub.example.com/manager` |
+| `/sub/<token>` | Unified subscription endpoint for v2rayN / v2rayNG | `https://sub.example.com/sub/aaa` |
+| `/sub/<token>?cc=US,JP&limit=20` | One-off country & IP-limit override | `https://sub.example.com/sub/aaa?cc=US,JP&limit=20` |
+| `/sub/<token>?pass=1` | Bypass rewriting and forward upstream as-is | `https://sub.example.com/sub/aaa?pass=1` |
+| `/sub/<token>?b64=1` / `0` | Force Base64 (`1`) or plain text (`0`) output | `https://sub.example.com/sub/aaa?b64=1` |
+| `/ips/<token>` | Plain-text `IP:port#label` list (supports `?cc=&limit=`) | `https://sub.example.com/ips/aaa` |
 
 ### 📄 License
 
