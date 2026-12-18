@@ -8,8 +8,7 @@
   },
   "kv_namespaces": [
     {
-      "binding": "SUB_KV",
-      "id": "YOUR_SUB_KV_NAMESPACE_ID"
+      "binding": "SUB_KV"
     }
   ]
 }
